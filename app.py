@@ -1,9 +1,35 @@
 import re
 import streamlit as st
+from pypdf import PdfReader
+from docx import Document
+import io
+
+
+def extract_resume_text(uploaded_file):
+    text = ""
+
+    if uploaded_file.name.lower().endswith(".pdf"):
+        pdf_reader = PdfReader(io.BytesIO(uploaded_file.getvalue()))
+
+        for page in pdf_reader.pages:
+            text += (page.extract_text() or "") + "\n"
+
+    elif uploaded_file.name.lower().endswith(".docx"):
+        document = Document(io.BytesIO(uploaded_file.getvalue()))
+
+        for paragraph in document.paragraphs:
+            text += paragraph.text + "\n"
+
+        for table in document.tables:
+            for row in table.rows:
+                text += " ".join(cell.text for cell in row.cells) + "\n"
+
+    return text.strip()
 
 # ----------------------------------------
 # SKILL DATABASE
 # ----------------------------------------
+
 
 SKILL_ALIASES = {
     "Python": ["python"],
@@ -226,7 +252,19 @@ st.write(
 )
 
 st.divider()
+uploaded_resume = st.file_uploader(
+    "Upload Your Resume (PDF or Word)",
+    type=["pdf", "docx"]
+)
 
+resume_text = ""
+
+if uploaded_resume is not None:
+    try:
+        resume_text = extract_resume_text(uploaded_resume)
+        st.success("Resume uploaded successfully!")
+    except Exception:
+        st.error("Could not read this PDF. Please try another file.")
 col1, col2 = st.columns(2)
 
 with col1:
@@ -250,12 +288,14 @@ analyze_button = st.button(
 )
 
 if analyze_button:
+    combined_input = user_input + "\n" + resume_text
 
-    if not user_input.strip() or not job_description.strip():
-        st.warning("Please enter your skills and a job description.")
+    if not combined_input.strip() or not job_description.strip():
+        st.warning(
+            "Please upload a resume or enter your skills, and provide a job description.")
 
     else:
-        user_skills = detect_skills(user_input)
+        user_skills = detect_skills(combined_input)
         job_skills = detect_skills(job_description)
 
         matched_skills, missing_skills = compare_skills(
