@@ -234,9 +234,55 @@ def get_recommendation(score):
         return "Low detected technical skill overlap. Review the role requirements."
 
 
+def generate_report(score, matched_skills, missing_skills):
+    document = Document()
+
+    document.add_heading("AI Job Match Analysis Report", 0)
+
+    document.add_heading("Match Score", level=1)
+    document.add_paragraph(f"Technical Skill Match: {score}%")
+
+    document.add_heading("Matched Skills", level=1)
+    for skill in matched_skills:
+        document.add_paragraph(skill, style="List Bullet")
+
+    document.add_heading("Missing Skills", level=1)
+    for skill in missing_skills:
+        document.add_paragraph(skill, style="List Bullet")
+
+    document.add_heading("Recommendation", level=1)
+    document.add_paragraph(get_recommendation(score))
+
+    document.add_heading("Personalized Learning Roadmap", level=1)
+
+    for skill in missing_skills:
+        study_topic, practice_project = LEARNING_ROADMAP.get(
+            skill,
+            (
+                f"Study the fundamentals of {skill}.",
+                f"Build a project using {skill}."
+            )
+        )
+
+        document.add_heading(skill, level=2)
+        document.add_paragraph(f"What to learn: {study_topic}")
+        document.add_paragraph(f"Practice project: {practice_project}")
+
+    document.add_paragraph(
+        "Disclaimer: This report is based on detected skill keywords "
+        "and does not guarantee job eligibility."
+    )
+
+    buffer = io.BytesIO()
+    document.save(buffer)
+    buffer.seek(0)
+
+    return buffer
+
 # ----------------------------------------
 # STREAMLIT APPLICATION
 # ----------------------------------------
+
 
 st.set_page_config(
     page_title="AI Job Match Analyzer",
@@ -404,3 +450,20 @@ if analyze_button:
             with st.expander("View all detected job skills"):
                 for skill in job_skills:
                     st.write(f"• {skill}")
+            st.divider()
+            st.subheader("📥 Download Your Report")
+
+            report = generate_report(
+                score,
+                matched_skills,
+                missing_skills
+            )
+
+            st.download_button(
+                label="Download Job Match Report (.docx)",
+                data=report,
+                file_name="AI_Job_Match_Report.docx",
+                mime="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                on_click="ignore",
+                use_container_width=True
+            )
